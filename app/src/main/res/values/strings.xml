@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">KS-Phone Track</string>
+    <string name="device_admin_label">KS-Phone Track Protection</string>
+    <string name="device_admin_description">Optional anti-theft protection to log failed unlock attempts and allow standard remote screen locking on your own device.</string>
+    <string name="tracking_channel_name">Location Tracking</string>
+    <string name="tracking_channel_desc">Shows when live location protection is active.</string>
+    <string name="alarm_channel_name">Remote Ring Alarm</string>
+    <string name="alarm_channel_desc">High-priority alert when locating your device remotely.</string>
+    <string name="security_channel_name">Security Alerts</string>
+    <string name="security_channel_desc">SIM changes, failed unlock attempts, and low battery alerts.</string>
+</resources>

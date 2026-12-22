@@ -1,0 +1,243 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidLatLng(lat, lng) {
+      return lat is number && lat >= -90 && lat <= 90 &&
+             lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function isValidDevice(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+             data.manufacturer is string && data.manufacturer.size() >= 1 && data.manufacturer.size() <= 60 &&
+             data.androidVersion is string && data.androidVersion.size() >= 1 && data.androidVersion.size() <= 30 &&
+             data.sdkInt is int && data.sdkInt >= 1 && data.sdkInt <= 100 &&
+             data.online is bool &&
+             isValidLatLng(data.latitude, data.longitude) &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0 && data.accuracyMeters <= 100000 &&
+             data.speedMps is number && data.speedMps >= 0 && data.speedMps <= 500 &&
+             isOptionalString(data, 'addressHint', 160) &&
+             data.batteryPercent is int && data.batteryPercent >= 0 && data.batteryPercent <= 100 &&
+             data.charging is bool &&
+             data.networkType is string && data.networkType.size() <= 40 &&
+             isOptionalString(data, 'wifiSsidHint', 80) &&
+             data.simCount is int && data.simCount >= 0 && data.simCount <= 4 &&
+             isOptionalString(data, 'simSummary', 160) &&
+             isOptionalString(data, 'imeiNote', 160) &&
+             data.ringActive is bool &&
+             isOptionalString(data, 'recoveryMessage', 280) &&
+             data.lastSeenAt is timestamp && data.lastSeenAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLocationPoint(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.deviceId) &&
+             isValidLatLng(data.latitude, data.longitude) &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0 && data.accuracyMeters <= 100000 &&
+             data.speedMps is number && data.speedMps >= 0 && data.speedMps <= 500 &&
+             data.source in ['GPS', 'NETWORK', 'OFFLINE_CACHE'] &&
+             data.recordedAtMillis is int && data.recordedAtMillis > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAlert(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.deviceId) &&
+             data.deviceName is string && data.deviceName.size() <= 80 &&
+             data.type in ['SIM_CHANGE', 'FAILED_UNLOCK', 'LOW_BATTERY', 'NETWORK_LOST', 'NETWORK_RESTORED', 'DEVICE_RESTART', 'GEOFENCE_ENTER', 'GEOFENCE_EXIT', 'REMOTE_RING', 'SOS_TRIGGERED'] &&
+             data.severity in ['INFO', 'WARNING', 'CRITICAL'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.details is string && data.details.size() <= 300 &&
+             data.acknowledged is bool &&
+             data.recordedAtMillis is int && data.recordedAtMillis > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommand(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.targetDeviceId) &&
+             isValidId(data.senderDeviceId) &&
+             data.type in ['RING_START', 'RING_STOP', 'SET_RECOVERY_MESSAGE', 'REQUEST_LOCATION_PING', 'LOCK_DEVICE_PROMPT'] &&
+             isOptionalString(data, 'payload', 280) &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 600 &&
+             data.status in ['PENDING', 'EXECUTED', 'FAILED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSafeZone(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+             isValidLatLng(data.latitude, data.longitude) &&
+             data.radiusMeters is int && data.radiusMeters >= 25 && data.radiusMeters <= 50000 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      // Subcollections scoped strictly to authenticated owner UID
+      match /devices/{deviceId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow create: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         isValidDevice(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'model', 'manufacturer', 'androidVersion', 'sdkInt',
+                           'online', 'latitude', 'longitude', 'accuracyMeters', 'speedMps',
+                           'batteryPercent', 'charging', 'networkType', 'simCount', 'ringActive',
+                           'lastSeenAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'model', 'manufacturer', 'androidVersion', 'sdkInt',
+                           'online', 'latitude', 'longitude', 'accuracyMeters', 'speedMps', 'addressHint',
+                           'batteryPercent', 'charging', 'networkType', 'wifiSsidHint', 'simCount',
+                           'simSummary', 'imeiNote', 'ringActive', 'recoveryMessage',
+                           'lastSeenAt', 'createdAt', 'updatedAt'
+                         ]);
+        allow update: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         isValidDevice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'online', 'latitude', 'longitude', 'accuracyMeters', 'speedMps',
+                           'addressHint', 'batteryPercent', 'charging', 'networkType', 'wifiSsidHint',
+                           'simCount', 'simSummary', 'imeiNote', 'ringActive', 'recoveryMessage',
+                           'lastSeenAt', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+
+      match /locations/{pointId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(pointId);
+        allow create: if isOwner(userId) &&
+                         isValidId(pointId) &&
+                         isValidLocationPoint(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'deviceId', 'latitude', 'longitude', 'accuracyMeters',
+                           'speedMps', 'source', 'recordedAtMillis', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'deviceId', 'latitude', 'longitude', 'accuracyMeters',
+                           'speedMps', 'source', 'recordedAtMillis', 'createdAt'
+                         ]);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(pointId);
+      }
+
+      match /alerts/{alertId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(alertId);
+        allow create: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         isValidAlert(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'deviceId', 'deviceName', 'type', 'severity',
+                           'title', 'details', 'acknowledged', 'recordedAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'deviceId', 'deviceName', 'type', 'severity',
+                           'title', 'details', 'acknowledged', 'recordedAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]);
+        allow update: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         isValidAlert(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(alertId);
+      }
+
+      match /commands/{commandId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(commandId);
+        allow create: if isOwner(userId) &&
+                         isValidId(commandId) &&
+                         isValidCommand(incoming(), userId) &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll([
+                           'userId', 'targetDeviceId', 'senderDeviceId', 'type',
+                           'durationSeconds', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'targetDeviceId', 'senderDeviceId', 'type',
+                           'payload', 'durationSeconds', 'status', 'createdAt', 'updatedAt'
+                         ]);
+        // Terminal state locking: only PENDING commands can transition to EXECUTED/FAILED
+        allow update: if isOwner(userId) &&
+                         isValidId(commandId) &&
+                         isValidCommand(incoming(), userId) &&
+                         existing().status == 'PENDING' &&
+                         incoming().status in ['EXECUTED', 'FAILED'] &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(commandId);
+      }
+
+      match /safeZones/{zoneId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(zoneId);
+        allow create: if isOwner(userId) &&
+                         isValidId(zoneId) &&
+                         isValidSafeZone(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'label', 'latitude', 'longitude',
+                           'radiusMeters', 'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'label', 'latitude', 'longitude',
+                           'radiusMeters', 'active', 'createdAt', 'updatedAt'
+                         ]);
+        allow update: if isOwner(userId) &&
+                         isValidId(zoneId) &&
+                         isValidSafeZone(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'label', 'latitude', 'longitude', 'radiusMeters', 'active', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(zoneId);
+      }
+    }
+  }
+}

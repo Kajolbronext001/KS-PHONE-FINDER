@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "DeviceRecord": {
+      "title": "DeviceRecord",
+      "description": "A registered Android device owned by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning the device." },
+        "name": { "type": "string", "description": "User-friendly device display name." },
+        "model": { "type": "string", "description": "Build.MODEL value." },
+        "manufacturer": { "type": "string", "description": "Build.MANUFACTURER value." },
+        "androidVersion": { "type": "string", "description": "Build.VERSION.RELEASE string." },
+        "sdkInt": { "type": "integer", "description": "Build.VERSION.SDK_INT." },
+        "online": { "type": "boolean", "description": "Whether the device has active connectivity." },
+        "latitude": { "type": "number", "description": "Last known WGS84 latitude." },
+        "longitude": { "type": "number", "description": "Last known WGS84 longitude." },
+        "accuracyMeters": { "type": "number", "description": "GPS accuracy radius in meters." },
+        "speedMps": { "type": "number", "description": "Last measured speed in meters/second." },
+        "addressHint": { "type": "string", "description": "Optional reverse-geocoded address hint." },
+        "batteryPercent": { "type": "integer", "description": "Battery level from 0 to 100." },
+        "charging": { "type": "boolean", "description": "Whether the battery is charging." },
+        "networkType": { "type": "string", "description": "Wi-Fi, Mobile, or Offline label." },
+        "wifiSsidHint": { "type": "string", "description": "Optional Wi-Fi network description." },
+        "simCount": { "type": "integer", "description": "Active SIM subscription count (0-4)." },
+        "simSummary": { "type": "string", "description": "Optional carrier summary if READ_PHONE_STATE is granted." },
+        "imeiNote": { "type": "string", "description": "Honest OS availability note for hardware IMEI." },
+        "ringActive": { "type": "boolean", "description": "Whether remote ring alarm is currently active." },
+        "recoveryMessage": { "type": "string", "description": "Optional owner recovery message shown on lost phone." },
+        "lastSeenAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last heartbeat." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when registered." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "name", "model", "manufacturer", "androidVersion", "sdkInt", "online", "latitude", "longitude", "accuracyMeters", "speedMps", "batteryPercent", "charging", "networkType", "simCount", "ringActive", "lastSeenAt", "createdAt", "updatedAt"]
+    },
+    "LocationPoint": {
+      "title": "LocationPoint",
+      "description": "A timestamped GPS location history fix synced from a device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "deviceId": { "type": "string", "description": "Device identifier." },
+        "latitude": { "type": "number", "description": "WGS84 latitude." },
+        "longitude": { "type": "number", "description": "WGS84 longitude." },
+        "accuracyMeters": { "type": "number", "description": "Accuracy radius in meters." },
+        "speedMps": { "type": "number", "description": "Speed in m/s." },
+        "source": { "type": "string", "enum": ["GPS", "NETWORK", "OFFLINE_CACHE"], "description": "Location fix source." },
+        "recordedAtMillis": { "type": "integer", "description": "Client epoch ms when fix was recorded." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when synced." }
+      },
+      "required": ["userId", "deviceId", "latitude", "longitude", "accuracyMeters", "speedMps", "source", "recordedAtMillis", "createdAt"]
+    },
+    "SecurityAlert": {
+      "title": "SecurityAlert",
+      "description": "Anti-theft or connectivity event logged by a device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "deviceId": { "type": "string", "description": "Device identifier." },
+        "deviceName": { "type": "string", "description": "Device display name." },
+        "type": {
+          "type": "string",
+          "enum": ["SIM_CHANGE", "FAILED_UNLOCK", "LOW_BATTERY", "NETWORK_LOST", "NETWORK_RESTORED", "DEVICE_RESTART", "GEOFENCE_ENTER", "GEOFENCE_EXIT", "REMOTE_RING", "SOS_TRIGGERED"]
+        },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "CRITICAL"] },
+        "title": { "type": "string", "description": "Alert title." },
+        "details": { "type": "string", "description": "Alert details." },
+        "acknowledged": { "type": "boolean", "description": "Whether user dismissed/read the alert." },
+        "recordedAtMillis": { "type": "integer", "description": "Client epoch ms when alert occurred." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "deviceId", "deviceName", "type", "severity", "title", "details", "acknowledged", "recordedAtMillis", "createdAt", "updatedAt"]
+    },
+    "RemoteCommand": {
+      "title": "RemoteCommand",
+      "description": "A user-issued remote management command targeting another linked device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "targetDeviceId": { "type": "string", "description": "Device ID expected to execute the command." },
+        "senderDeviceId": { "type": "string", "description": "Device ID that created the command." },
+        "type": { "type": "string", "enum": ["RING_START", "RING_STOP", "SET_RECOVERY_MESSAGE", "REQUEST_LOCATION_PING", "LOCK_DEVICE_PROMPT"] },
+        "payload": { "type": "string", "description": "Optional command message payload." },
+        "durationSeconds": { "type": "integer", "description": "Alarm duration in seconds (0-600)." },
+        "status": { "type": "string", "enum": ["PENDING", "EXECUTED", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "targetDeviceId", "senderDeviceId", "type", "durationSeconds", "status", "createdAt", "updatedAt"]
+    },
+    "SafeZone": {
+      "title": "SafeZone",
+      "description": "Trusted geofence safe zone configured by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "label": { "type": "string", "description": "Safe zone name (e.g., Home)." },
+        "latitude": { "type": "number", "description": "Center latitude." },
+        "longitude": { "type": "number", "description": "Center longitude." },
+        "radiusMeters": { "type": "integer", "description": "Geofence radius in meters (25-50000)." },
+        "active": { "type": "boolean", "description": "Whether safe zone alerts are enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "label", "latitude", "longitude", "radiusMeters", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "DeviceRecord" },
+      "description": "Registered devices belonging to the signed-in user."
+    },
+    "/users/{userId}/locations/{pointId}": {
+      "schema": { "$ref": "LocationPoint" },
+      "description": "Location history points belonging to the signed-in user."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "SecurityAlert" },
+      "description": "Anti-theft and connectivity security alerts belonging to the signed-in user."
+    },
+    "/users/{userId}/commands/{commandId}": {
+      "schema": { "$ref": "RemoteCommand" },
+      "description": "Remote ring and management commands targeting the user's own devices."
+    },
+    "/users/{userId}/safeZones/{zoneId}": {
+      "schema": { "$ref": "SafeZone" },
+      "description": "Trusted geofence safe zones defined by the user."
+    }
+  }
+}

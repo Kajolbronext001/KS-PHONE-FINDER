@@ -1,0 +1,6 @@
+{
+  "name": "KS-Phone Track",
+  "description": "Bilingual multi-device Android anti-theft, live radar GPS tracking, remote ring, SIM/security alerts, and Android compatibility manager backed by Firebase Cloud Sync and offline Room caching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
